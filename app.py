@@ -1,5 +1,6 @@
 """Algorithm Explorer - CISC 121 Project"""
 
+import math
 import os
 import random
 
@@ -35,6 +36,7 @@ FORCE_LIGHT_MODE = """
 CSS = """
 #title {text-align: center;}
 #title p {color: #6b7280;}
+#info, #race-info, #search-info, .intro {padding: 4px 12px;}
 #title h1 {
     font-size: 2.6em;
     background: linear-gradient(90deg, #8b5cf6, #ec4899);
@@ -166,6 +168,37 @@ def binary_search_steps(sorted_list, target):
     return steps
 
 
+def linear_search_steps(numbers, target):
+    values = numbers.copy()
+    steps = []
+    comparisons = 0
+
+    save_step(steps, values, [], f"Looking for {target}, starting from the left", comparisons, 0)
+    steps[-1]["low"] = 0
+    steps[-1]["high"] = len(values) - 1
+
+    for i in range(len(values)):
+        comparisons += 1
+
+        if values[i] == target:
+            message = f"{values[i]} == {target} → found at position {i}! 🎉"
+            save_step(steps, values, [i], message, comparisons, 0)
+            steps[-1]["low"] = i
+            steps[-1]["high"] = len(values) - 1
+            return steps
+
+        message = f"{values[i]} ≠ {target} → check the next number"
+        save_step(steps, values, [i], message, comparisons, 0)
+        # Numbers to the left of i have already been checked, so they turn grey.
+        steps[-1]["low"] = i
+        steps[-1]["high"] = len(values) - 1
+
+    save_step(steps, values, [], f"{target} is not in the list ❌", comparisons, 0)
+    steps[-1]["low"] = len(values)
+    steps[-1]["high"] = len(values) - 1
+    return steps
+
+
 # Removing chart borders and using softer text colours.
 def style_chart(ax):
     for side in ["top", "right", "left"]:
@@ -211,31 +244,30 @@ def draw_step(step, palette=DEFAULT_PALETTE):
     return fig
 
 
-def draw_race(bubble, insertion, palette=DEFAULT_PALETTE):
+# Drawing two algorithms side by side so they can be compared.
+def draw_race(labels, first_name, first_values, second_name, second_values, title,
+              palette=DEFAULT_PALETTE):
     colours = PALETTES[palette]
     fig, ax = plt.subplots(figsize=(8, 4))
+    positions = list(range(len(labels)))
 
-    positions = [0, 1]
-    bubble_values = [bubble["comparisons"], bubble["swaps"]]
-    insertion_values = [insertion["comparisons"], insertion["swaps"]]
-
-    ax.bar([p - 0.2 for p in positions], bubble_values, width=0.38,
-           label="Bubble Sort", color=colours["normal"])
-    ax.bar([p + 0.2 for p in positions], insertion_values, width=0.38,
-           label="Insertion Sort", color=colours["active"])
+    ax.bar([p - 0.2 for p in positions], first_values, width=0.38,
+           label=first_name, color=colours["normal"])
+    ax.bar([p + 0.2 for p in positions], second_values, width=0.38,
+           label=second_name, color=colours["active"])
 
     for p in positions:
-        ax.text(p - 0.2, bubble_values[p], str(bubble_values[p]), ha="center",
+        ax.text(p - 0.2, first_values[p], str(first_values[p]), ha="center",
                 va="bottom", fontsize=12, fontweight="bold", color=COLOR_TEXT)
-        ax.text(p + 0.2, insertion_values[p], str(insertion_values[p]), ha="center",
+        ax.text(p + 0.2, second_values[p], str(second_values[p]), ha="center",
                 va="bottom", fontsize=12, fontweight="bold", color=COLOR_TEXT)
 
     ax.set_xticks(positions)
-    ax.set_xticklabels(["Comparisons", "Swaps"])
-    ax.set_ylim(0, max(bubble_values + insertion_values) * 1.4 + 1)
+    ax.set_xticklabels(labels)
+    ax.set_ylim(0, max(first_values + second_values) * 1.4 + 1)
     ax.set_yticks([])
     ax.legend(frameon=False, loc="upper center", ncol=2)
-    ax.set_title("Bubble Sort vs Insertion Sort", fontsize=14, pad=12)
+    ax.set_title(title, fontsize=14, pad=12)
     style_chart(ax)
     plt.close(fig)
     return fig
@@ -244,6 +276,11 @@ def draw_race(bubble, insertion, palette=DEFAULT_PALETTE):
 # These functions are connected to the buttons and slider below.
 def random_list():
     return ", ".join(str(random.randint(1, 50)) for _ in range(8))
+
+
+def random_search_list():
+    # 20 different numbers in order, so Binary Search can be used on them.
+    return ", ".join(str(n) for n in sorted(random.sample(range(1, 100), 20)))
 
 
 def info_text(steps, position):
@@ -275,7 +312,10 @@ def run(text, algorithm, target, palette):
     else:
         if target is None:
             return error_out("Enter a number to search for.")
-        steps = binary_search_steps(sorted(numbers), int(target))
+        if algorithm == "Linear Search":
+            steps = linear_search_steps(numbers, int(target))
+        else:
+            steps = binary_search_steps(sorted(numbers), int(target))
 
     return (steps, draw_step(steps[0], palette),
             gr.update(maximum=len(steps) - 1, value=0),
@@ -308,6 +348,12 @@ def recolor_race(text, palette, current_info):
     return race(text, palette)
 
 
+def recolor_search_race(text, target, palette, current_info):
+    if not current_info or current_info.startswith("⚠️"):
+        return None, current_info
+    return search_race(text, target, palette)
+
+
 def race(text, palette=DEFAULT_PALETTE):
     numbers, error = parse_numbers(text)
 
@@ -333,7 +379,54 @@ def race(text, palette=DEFAULT_PALETTE):
 
     result += (f"  \n🔁 Both made **{bubble['swaps']} swaps**. Each swap fixes one "
                "out-of-order pair, so both sorts make the same number of swaps.")
-    return draw_race(bubble, insertion, palette), result
+    figure = draw_race(["Comparisons", "Swaps"],
+                       "Bubble Sort", [bubble["comparisons"], bubble["swaps"]],
+                       "Insertion Sort", [insertion["comparisons"], insertion["swaps"]],
+                       "Bubble Sort vs Insertion Sort", palette)
+    return figure, result
+
+
+def search_race(text, target, palette=DEFAULT_PALETTE):
+    numbers, error = parse_numbers(text)
+
+    if numbers is None:
+        return None, f"⚠️ {error}"
+    if len(numbers) > MAX_NUMBERS:
+        return None, f"⚠️ Please use {MAX_NUMBERS} numbers or fewer."
+    if target is None:
+        return None, "⚠️ Enter a number to search for."
+
+    # Both searches use the same sorted list, so the race is fair.
+    numbers = sorted(numbers)
+    target = int(target)
+    linear = linear_search_steps(numbers, target)[-1]
+    binary = binary_search_steps(numbers, target)[-1]
+
+    if binary["comparisons"] < linear["comparisons"]:
+        result = (f"🏆 **Binary Search wins** with {binary['comparisons']} comparisons vs "
+                  f"{linear['comparisons']}. It throws away half the list every step, "
+                  "while Linear Search checks one number at a time.")
+    elif linear["comparisons"] < binary["comparisons"]:
+        result = (f"🏆 **Linear Search wins** with {linear['comparisons']} comparisons vs "
+                  f"{binary['comparisons']}. The target was near the start, so checking "
+                  "from the left found it quickly.")
+    else:
+        result = f"🤝 **It's a tie**: {linear['comparisons']} comparisons each."
+
+    if "found" not in binary["message"]:
+        result += f"  \n❌ {target} is not in the list, so both searches had to give up."
+
+    # The most checks Binary Search can ever need is floor(log2(n)) + 1.
+    worst_binary = math.floor(math.log2(len(numbers))) + 1
+    result += (f"  \n📏 For {len(numbers)} numbers, Linear Search can need up to "
+               f"**{len(numbers)}** checks, but Binary Search never needs more than "
+               f"**{worst_binary}**.")
+
+    figure = draw_race(["Comparisons"],
+                       "Linear Search", [linear["comparisons"]],
+                       "Binary Search", [binary["comparisons"]],
+                       "Linear Search vs Binary Search", palette)
+    return figure, result
 
 
 # Building the app interface.
@@ -354,13 +447,13 @@ with gr.Blocks(title="Algorithm Explorer") as demo:
             random_btn = gr.Button("🎲 Random list")
 
         with gr.Row():
-            algo = gr.Dropdown(["Bubble Sort", "Insertion Sort", "Binary Search"],
+            algo = gr.Dropdown(["Bubble Sort", "Insertion Sort", "Linear Search", "Binary Search"],
                                value="Bubble Sort", label="Algorithm")
-            target = gr.Number(label="Target (Binary Search only)", value=7, precision=0)
+            target = gr.Number(label="Target (searches only)", value=7, precision=0)
 
         run_btn = gr.Button("▶ Run", variant="primary")
         plot = gr.Plot(label="Visualization")
-        info = gr.Markdown("Click **Run** to start.")
+        info = gr.Markdown("Click **Run** to start.", elem_id="info")
         slider = gr.Slider(0, 1, step=1, value=0, label="Step")
 
         with gr.Row():
@@ -376,8 +469,9 @@ with gr.Blocks(title="Algorithm Explorer") as demo:
         next_btn.click(go_next, inputs=[steps_state, slider], outputs=slider)
         prev_btn.click(go_prev, inputs=[steps_state, slider], outputs=slider)
 
-    with gr.Tab("🏁 Race Mode"):
-        gr.Markdown("Run **Bubble Sort** and **Insertion Sort** on the same list. Who does less work?")
+    with gr.Tab("🏁 Sorting Race"):
+        gr.Markdown("Run **Bubble Sort** and **Insertion Sort** on the same list. Who does less work?",
+                    elem_classes="intro")
         race_box = gr.Textbox(label="Numbers (comma-separated)",
                               value="5, 2, 9, 1, 7, 3")
 
@@ -388,18 +482,38 @@ with gr.Blocks(title="Algorithm Explorer") as demo:
 
         race_btn = gr.Button("🏁 Race!", variant="primary")
         race_plot = gr.Plot(label="Results")
-        race_info = gr.Markdown("")
+        race_info = gr.Markdown("", elem_id="race-info")
 
         race_random.click(random_list, outputs=race_box)
         sorted_btn.click(lambda: "1, 2, 3, 4, 5, 6, 7, 8", outputs=race_box)
         reversed_btn.click(lambda: "8, 7, 6, 5, 4, 3, 2, 1", outputs=race_box)
         race_btn.click(race, inputs=[race_box, palette], outputs=[race_plot, race_info])
 
+    with gr.Tab("🔎 Search Race"):
+        gr.Markdown("Search the same list with **Linear Search** and **Binary Search**. "
+                    "Who finds the number with fewer checks?", elem_classes="intro")
+
+        with gr.Row():
+            search_box = gr.Textbox(label="Numbers (comma-separated)",
+                                    value="3, 8, 12, 19, 24, 31, 37, 42, 50, 56, 63, 71, 78, 85, 92")
+            search_target = gr.Number(label="Target", value=85, precision=0)
+
+        search_random = gr.Button("🎲 Random 20 numbers")
+        search_btn = gr.Button("🔎 Race!", variant="primary")
+        search_plot = gr.Plot(label="Results")
+        search_info = gr.Markdown("", elem_id="search-info")
+
+        search_random.click(random_search_list, outputs=search_box)
+        search_btn.click(search_race, inputs=[search_box, search_target, palette],
+                         outputs=[search_plot, search_info])
+
     # Changing the palette also updates the charts already on the screen.
     palette.change(show_step, inputs=[steps_state, slider, palette],
                    outputs=[plot, info, counter])
     palette.change(recolor_race, inputs=[race_box, palette, race_info],
                    outputs=[race_plot, race_info])
+    palette.change(recolor_search_race, inputs=[search_box, search_target, palette, search_info],
+                   outputs=[search_plot, search_info])
 
 
 # This lets test_app.py import the functions without launching the app.
