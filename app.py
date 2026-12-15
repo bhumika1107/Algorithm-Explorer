@@ -375,7 +375,8 @@ def race(text, palette=DEFAULT_PALETTE):
                   f"{insertion['comparisons']}.")
     else:
         result = (f"🤝 **It's a tie**: {bubble['comparisons']} comparisons each. "
-                  "Try a reversed list to see a worst-case example.")
+                  "Neither sort could skip any comparisons, which is what happens in "
+                  "the worst case, like a reversed list.")
 
     result += (f"  \n🔁 Both made **{bubble['swaps']} swaps**. Each swap fixes one "
                "out-of-order pair, so both sorts make the same number of swaps.")
