@@ -4,7 +4,10 @@ CISC-121 | Queen's University
 
 ## 🎬 Demo Video
 
-[▶ Watch the Project Demonstration Here!](https://drive.google.com/file/d/1sbaQO1fU1AjBzm77jis21sgbaHUJuJ6m/view?usp=sharing)
+https://github.com/user-attachments/assets/daf10bde-b3fb-4845-9366-9ffb0aab6c63
+
+🎙️ **Narrated version:** [Watch with my voiceover on YouTube](https://youtu.be/NA0_6mZk4UU).     
+*Note: macOS screen recording saved this video with a variable frame rate, which caused the audio to drift out of sync after uploading. I tried re-encoding it but couldn't fully fix it, so I made the captioned version above as the main demo.*
 
 ## Live Application
 
